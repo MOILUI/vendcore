@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>VendCore — Dashboard</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+:root{--bg:#0f172a;--card:#1e293b;--border:#334155;--accent:#f97316;--accent2:#3b82f6;--success:#10b981;--warn:#f59e0b;--danger:#ef4444;--text:#e2e8f0;--muted:#94a3b8}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;font-size:14px;font-weight:500;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#ea6c0a}
+.btn-secondary{background:var(--card);color:var(--text);border:1px solid var(--border)}.btn-secondary:hover{background:#273449}
+.btn-danger{background:#7f1d1d;color:#fca5a5}.btn-danger:hover{background:#991b1b}
+.btn-sm{padding:5px 10px;font-size:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:12px;font-weight:500}
+.badge-green{background:#064e3b;color:#6ee7b7}.badge-orange{background:#7c2d12;color:#fed7aa}
+.badge-red{background:#7f1d1d;color:#fca5a5}.badge-blue{background:#1e3a5f;color:#93c5fd}
+.badge-gray{background:#1e293b;color:#94a3b8}
+input,select,textarea{background:#0f172a;border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:14px;width:100%;outline:none;font-family:inherit}
+input:focus,select:focus{border-color:var(--accent)}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.form-group{margin-bottom:14px}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto}
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:100}
+.main{margin-left:240px;min-height:100vh}
+.topbar{background:var(--card);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.page{padding:24px;max-width:1200px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:8px}
+.stat-value{font-size:28px;font-weight:700;color:var(--text)}
+.stat-label{font-size:13px;color:var(--muted)}
+.stat-change{font-size:12px}
+.stat-change.up{color:var(--success)}.stat-change.down{color:var(--danger)}
+.table{width:100%;border-collapse:collapse}
+.table th{text-align:left;padding:10px 12px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+.table td{padding:12px;border-bottom:1px solid #1a2a3a;font-size:14px;vertical-align:middle}
+.table tr:hover td{background:rgba(255,255,255,.02)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot-green{background:var(--success)}.dot-orange{background:var(--warn)}.dot-red{background:var(--danger)}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:8px;cursor:pointer;color:var(--muted);font-size:14px;margin:2px 8px;transition:all .15s;text-decoration:none}
+.nav-item:hover{background:rgba(255,255,255,.05);color:var(--text)}
+.nav-item.active{background:rgba(249,115,22,.15);color:var(--accent)}
+.alert-row{display:flex;gap:12px;padding:12px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid var(--border);margin-bottom:8px}
+.spinner{width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.chart-container{position:relative;height:200px}
+.pulse{animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@media(max-width:768px){.sidebar{transform:translateX(-100%);transition:transform .3s}.sidebar.open{transform:translateX(0)}.main{margin-left:0}}
+.toast{position:fixed;bottom:24px;right:24px;background:#1e293b;border:1px solid var(--border);border-radius:10px;padding:12px 16px;font-size:14px;z-index:9999;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;color:var(--muted);gap:12px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─── API Helper ───────────────────────────────────────────────────────────────
+const API = {
+  token: localStorage.getItem('vc_token'),
+  setToken(t){ this.token=t; localStorage.setItem('vc_token',t); },
+  clearToken(){ this.token=null; localStorage.removeItem('vc_token'); },
+  async req(method, path, body){
+    const res = await fetch(path, {
+      method, headers: {
+        'Content-Type':'application/json',
+        ...(this.token ? {'Authorization':'Bearer '+this.token} : {})
+      },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || 'Erreur serveur');
+    return data;
+  },
+  get(p){ return this.req('GET',p); },
+  post(p,b){ return this.req('POST',p,b); },
+  put(p,b){ return this.req('PUT',p,b); },
+  del(p){ return this.req('DELETE',p); }
+};
+
+// ─── Icons ────────────────────────────────────────────────────────────────────
+const Icon = ({n,size=16}) => {
+  const icons = {
+    home:'M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z M9 22V12h6v10',
+    machine:'M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z M9 9h6 M9 13h6 M9 17h4',
+    alert:'M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z M12 9v4 M12 17h.01',
+    chart:'M18 20V10 M12 20V4 M6 20v-6',
+    settings:'M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z',
+    plus:'M12 5v14 M5 12h14',
+    x:'M18 6L6 18 M6 6l12 12',
+    check:'M20 6L9 17l-5-5',
+    logout:'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9',
+    refresh:'M23 4v6h-6 M1 20v-6h6 M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15',
+    download:'M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4 M7 10l5 5 5-5 M12 15V3',
+    link:'M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71 M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71',
+    eye:'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z M12 9a3 3 0 100 6 3 3 0 000-6z',
+    menu:'M3 12h18 M3 6h18 M3 18h18',
+    user:'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2 M12 3a4 4 0 100 8 4 4 0 000-8z',
+    bell:'M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9 M13.73 21a2 2 0 01-3.46 0',
+    trash:'M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6',
+    edit:'M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7 M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z',
+  };
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {icons[n]?.split(' ').map((d,i) => {
+        if(d.startsWith('M')||d.startsWith('L')||d.startsWith('C')||d.startsWith('Z')) return null;
+        return null;
+      })}
+      <path d={icons[n]}/>
+    </svg>
+  );
+};
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+function Toast({msg,type,onClose}){
+  useEffect(()=>{ const t=setTimeout(onClose,3000); return()=>clearTimeout(t); },[]);
+  const colors={success:'#10b981',error:'#ef4444',info:'#3b82f6'};
+  return <div className="toast" style={{borderLeftColor:colors[type]||colors.info,borderLeftWidth:3}}>{msg}</div>;
+}
+
+// ─── Auth Screen ──────────────────────────────────────────────────────────────
+function AuthScreen({onLogin}){
+  const [mode,setMode]=useState('login');
+  const [form,setForm]=useState({email:'',password:'',name:'',company:''});
+  const [err,setErr]=useState('');
+  const [loading,setLoading]=useState(false);
+
+  async function submit(e){
+    e.preventDefault(); setErr(''); setLoading(true);
+    try{
+      const path = mode==='login' ? '/api/auth/login' : '/api/auth/register';
+      const data = await API.post(path, form);
+      API.setToken(data.token);
+      onLogin(data.user);
+    }catch(e){ setErr(e.message); }
+    setLoading(false);
+  }
+
+  return (
+    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:16,background:'linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%)'}}>
+      <div style={{width:'100%',maxWidth:400}}>
+        <div style={{textAlign:'center',marginBottom:32}}>
+          <div style={{fontSize:32,fontWeight:800,color:'#f97316',marginBottom:4}}>⚡ VendCore</div>
+          <div style={{color:'#94a3b8',fontSize:14}}>Gestion intelligente de vos distributeurs</div>
+        </div>
+        <div className="card">
+          <div style={{display:'flex',gap:8,marginBottom:24}}>
+            {['login','register'].map(m=>(
+              <button key={m} className={`btn ${mode===m?'btn-primary':'btn-secondary'}`} style={{flex:1}} onClick={()=>setMode(m)}>
+                {m==='login'?'Connexion':'Créer un compte'}
+              </button>
+            ))}
+          </div>
+          <form onSubmit={submit}>
+            {mode==='register'&&<>
+              <div className="form-group"><label>Nom complet</label><input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Jean Dupont"/></div>
+              <div className="form-group"><label>Société (optionnel)</label><input value={form.company} onChange={e=>setForm({...form,company:e.target.value})} placeholder="Ma Société SAS"/></div>
+            </>}
+            <div className="form-group"><label>Email</label><input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="jean@exemple.fr"/></div>
+            <div className="form-group"><label>Mot de passe</label><input type="password" required value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder="••••••••"/></div>
+            {err&&<div style={{color:'#ef4444',fontSize:13,marginBottom:12,padding:'8px 12px',background:'rgba(239,68,68,.1)',borderRadius:6}}>{err}</div>}
+            <button className="btn btn-primary" style={{width:'100%',justifyContent:'center',padding:12}} disabled={loading}>
+              {loading?<span className="spinner"/>: mode==='login'?'Se connecter':'Créer mon compte'}
+            </button>
+          </form>
+          {mode==='login'&&<div style={{textAlign:'center',marginTop:16,fontSize:13,color:'#94a3b8'}}>
+            Démo rapide : inscris-toi et clique "Injecter données démo" dans les paramètres
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Stat Card ────────────────────────────────────────────────────────────────
+function StatCard({label,value,sub,color='#f97316',icon}){
+  return(
+    <div className="stat-card">
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}>
+        <div className="stat-label">{label}</div>
+        {icon&&<div style={{color,opacity:.7}}><Icon n={icon} size={20}/></div>}
+      </div>
+      <div className="stat-value" style={{color}}>{value}</div>
+      {sub&&<div style={{fontSize:12,color:'#94a3b8'}}>{sub}</div>}
+    </div>
+  );
+}
+
+// ─── Line Chart ───────────────────────────────────────────────────────────────
+function LineChart({data,label='Revenus (€)'}){
+  const ref=useRef();
+  const chart=useRef();
+  useEffect(()=>{
+    if(!ref.current||!data?.length)return;
+    if(chart.current)chart.current.destroy();
+    chart.current=new Chart(ref.current,{
+      type:'line',
+      data:{
+        labels:data.map(d=>d.day?.slice(5)),
+        datasets:[{label,data:data.map(d=>parseFloat(d.revenue||0).toFixed(2)),borderColor:'#f97316',backgroundColor:'rgba(249,115,22,.1)',tension:.4,fill:true,pointRadius:3,pointHoverRadius:5}]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false}},
+        scales:{
+          x:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'#94a3b8',font:{size:11}}},
+          y:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'#94a3b8',font:{size:11}}}
+        }
+      }
+    });
+    return()=>chart.current?.destroy();
+  },[data]);
+  return <div className="chart-container"><canvas ref={ref}/></div>;
+}
+
+// ─── Status Badge ─────────────────────────────────────────────────────────────
+function StatusBadge({status}){
+  const map={online:['badge-green','🟢 En ligne'],offline:['badge-gray','⚫ Hors ligne'],error:['badge-red','🔴 Erreur']};
+  const [cls,txt]=map[status]||map.offline;
+  return <span className={`badge ${cls}`}>{txt}</span>;
+}
+
+// ─── Overview Page ────────────────────────────────────────────────────────────
+function OverviewPage({toast}){
+  const [data,setData]=useState(null);
+  const [loading,setLoading]=useState(true);
+
+  async function load(){
+    setLoading(true);
+    try{ setData(await API.get('/api/stats/overview')); }
+    catch(e){ toast(e.message,'error'); }
+    setLoading(false);
+  }
+  useEffect(()=>{ load(); },[]);
+
+  if(loading)return<div style={{display:'flex',alignItems:'center',justifyContent:'center',height:300}}><div className="spinner" style={{width:40,height:40}}/></div>;
+  if(!data)return null;
+
+  const {machines,salesToday,salesWeek,salesMonth,alertsNew,dailyRevenue,recentAlerts}=data;
+  return(
+    <div className="page">
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:24}}>
+        <h1 style={{fontSize:22,fontWeight:700}}>Vue d'ensemble</h1>
+        <button className="btn btn-secondary btn-sm" onClick={load}><Icon n="refresh" size={14}/> Actualiser</button>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:16,marginBottom:24}}>
+        <StatCard label="Machines actives" value={`${machines.online}/${machines.total}`} sub="connectées maintenant" color="#10b981" icon="machine"/>
+        <StatCard label="CA aujourd'hui" value={`${parseFloat(salesToday.revenue||0).toFixed(2)} €`} sub={`${salesToday.count} ventes`} color="#f97316" icon="chart"/>
+        <StatCard label="CA cette semaine" value={`${parseFloat(salesWeek.revenue||0).toFixed(2)} €`} sub={`${salesWeek.count} ventes`} color="#3b82f6" icon="chart"/>
+        <StatCard label="Alertes actives" value={alertsNew.count} sub="nécessitent votre attention" color={alertsNew.count>0?"#ef4444":"#10b981"} icon="alert"/>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'2fr 1fr',gap:16,marginBottom:24}}>
+        <div className="card">
+          <div style={{fontWeight:600,marginBottom:16}}>Revenus — 30 derniers jours</div>
+          {dailyRevenue.length>0 ? <LineChart data={dailyRevenue}/> : <div className="empty" style={{padding:40}}><Icon n="chart" size={32}/>Pas encore de données</div>}
+        </div>
+        <div className="card">
+          <div style={{fontWeight:600,marginBottom:16}}>Alertes récentes</div>
+          {recentAlerts.length===0?<div className="empty" style={{padding:30}}><Icon n="check" size={24}/>Aucune alerte</div>:
+            recentAlerts.map(a=>(
+              <div key={a.id} className="alert-row" style={{marginBottom:8}}>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:13,fontWeight:500,marginBottom:2}}>{a.machine_name}</div>
+                  <div style={{fontSize:12,color:'#94a3b8'}}>{a.message}</div>
+                </div>
+                <span className={`badge ${a.type==='error'||a.type==='panne'?'badge-red':'badge-orange'}`} style={{fontSize:11}}>{a.type}</span>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+
+      <div className="card">
+        <div style={{fontWeight:600,marginBottom:4}}>Ce mois-ci</div>
+        <div style={{color:'#94a3b8',fontSize:13,marginBottom:16}}>Résumé 30 jours glissants</div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:16,textAlign:'center'}}>
+          <div><div style={{fontSize:24,fontWeight:700,color:'#f97316'}}>{parseFloat(salesMonth.revenue||0).toFixed(0)} €</div><div style={{fontSize:12,color:'#94a3b8'}}>Chiffre d'affaires</div></div>
+          <div><div style={{fontSize:24,fontWeight:700,color:'#3b82f6'}}>{salesMonth.count}</div><div style={{fontSize:12,color:'#94a3b8'}}>Transactions</div></div>
+          <div><div style={{fontSize:24,fontWeight:700,color:'#10b981'}}>{machines.total>0?Math.round((machines.online/machines.total)*100):0}%</div><div style={{fontSize:12,color:'#94a3b8'}}>Disponibilité</div></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Machines Page ────────────────────────────────────────────────────────────
+function MachinesPage({toast}){
+  const [machines,setMachines]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [showAdd,setShowAdd]=useState(false);
+  const [selected,setSelected]=useState(null);
+  const [form,setForm]=useState({name:'',location:''});
+
+  async function load(){
+    setLoading(true);
+    try{ setMachines(await API.get('/api/machines')); }catch(e){ toast(e.message,'error'); }
+    setLoading(false);
+  }
+  useEffect(()=>load(),[]);
+
+  async function addMachine(){
+    try{
+      const m=await API.post('/api/machines',form);
+      setMachines(prev=>[m,...prev]);
+      setShowAdd(false); setForm({name:'',location:''});
+      toast('Machine ajoutée ! Code: '+m.pairing_code,'success');
+    }catch(e){ toast(e.message,'error'); }
+  }
+
+  async function deleteMachine(id){
+    if(!confirm('Supprimer cette machine ?'))return;
+    try{ await API.del('/api/machines/'+id); setMachines(prev=>prev.filter(m=>m.id!==id)); toast('Machine supprimée','success'); }
+    catch(e){ toast(e.message,'error'); }
+  }
+
+  if(selected)return <MachineDetail machine={selected} onBack={()=>{setSelected(null);load();}} toast={toast}/>;
+
+  return(
+    <div className="page">
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:24}}>
+        <h1 style={{fontSize:22,fontWeight:700}}>Mes Machines</h1>
+        <button className="btn btn-primary" onClick={()=>setShowAdd(true)}><Icon n="plus" size={16}/> Ajouter</button>
+      </div>
+
+      {loading?<div style={{textAlign:'center',padding:60}}><div className="spinner" style={{width:40,height:40,margin:'auto'}}/></div>:
+        machines.length===0?<div className="empty"><Icon n="machine" size={48}/>
+          <div style={{fontSize:16,fontWeight:600}}>Aucune machine</div>
+          <div style={{fontSize:14}}>Ajoutez votre première machine pour commencer</div>
+          <button className="btn btn-primary" onClick={()=>setShowAdd(true)}><Icon n="plus"/> Ajouter une machine</button>
+        </div>:
+        <div className="card" style={{padding:0,overflow:'hidden'}}>
+          <table className="table">
+            <thead><tr>
+              <th>Nom / Emplacement</th><th>Statut</th><th>CA aujourd'hui</th><th>Ventes</th><th>Alertes</th><th>Dernière connexion</th><th></th>
+            </tr></thead>
+            <tbody>
+              {machines.map(m=>(
+                <tr key={m.id} style={{cursor:'pointer'}} onClick={()=>setSelected(m)}>
+                  <td><div style={{fontWeight:500}}>{m.name}</div><div style={{fontSize:12,color:'#94a3b8'}}>{m.location||'—'}</div></td>
+                  <td onClick={e=>e.stopPropagation()}><StatusBadge status={m.status}/></td>
+                  <td><span style={{fontWeight:600,color:'#f97316'}}>{parseFloat(m.revenue_today||0).toFixed(2)} €</span></td>
+                  <td>{m.sales_today||0}</td>
+                  <td>{m.active_alerts>0?<span className="badge badge-red">{m.active_alerts}</span>:<span style={{color:'#94a3b8'}}>—</span>}</td>
+                  <td style={{fontSize:12,color:'#94a3b8'}}>{m.last_seen?new Date(m.last_seen*1000).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Jamais'}</td>
+                  <td onClick={e=>e.stopPropagation()}><button className="btn btn-danger btn-sm" onClick={()=>deleteMachine(m.id)}><Icon n="trash" size={12}/></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      }
+
+      {showAdd&&<div className="modal-overlay" onClick={()=>setShowAdd(false)}>
+        <div className="modal" onClick={e=>e.stopPropagation()}>
+          <h3 style={{marginBottom:20,fontSize:18}}>Ajouter une machine</h3>
+          <div className="form-group"><label>Nom de la machine *</label><input autoFocus value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Machine Café Salle A"/></div>
+          <div className="form-group"><label>Emplacement</label><input value={form.location} onChange={e=>setForm({...form,location:e.target.value})} placeholder="Bâtiment 2, RDC"/></div>
+          <div style={{display:'flex',gap:8,marginTop:20}}>
+            <button className="btn btn-secondary" style={{flex:1}} onClick={()=>setShowAdd(false)}>Annuler</button>
+            <button className="btn btn-primary" style={{flex:1}} onClick={addMachine} disabled={!form.name}>Créer</button>
+          </div>
+          <div style={{marginTop:12,fontSize:12,color:'#94a3b8',padding:'8px 12px',background:'rgba(255,255,255,.03)',borderRadius:8}}>
+            Un code d'appairage unique sera généré. Entrez-le dans le firmware de votre boîtier ESP32.
+          </div>
+        </div>
+      </div>}
+    </div>
+  );
+}
+
+// ─── Machine Detail ───────────────────────────────────────────────────────────
+function MachineDetail({machine,onBack,toast}){
+  const [stats,setStats]=useState(null);
+  const [loading,setLoading]=useState(true);
+  const [period,setPeriod]=useState(30);
+  const [showPrices,setShowPrices]=useState(false);
+  const [showPayLink,setShowPayLink]=useState(false);
+  const [prices,setPrices]=useState([]);
+  const [plForm,setPlForm]=useState({product_name:'Café expresso',amount:'0.80'});
+  const [generatedLink,setGeneratedLink]=useState('');
+
+  async function load(){
+    setLoading(true);
+    try{
+      const since=Math.floor(Date.now()/1000)-period*86400;
+      setStats(await API.get(`/api/machines/${machine.id}/stats?since=${since}`));
+      const ps=await API.get(`/api/machines/${machine.id}/prices`);
+      setPrices(ps.length?ps:[{product_name:'Café expresso',price:0.80},{product_name:'Café crème',price:1.00},{product_name:'Chocolat chaud',price:1.20}]);
+    }catch(e){ toast(e.message,'error'); }
+    setLoading(false);
+  }
+  useEffect(()=>load(),[period]);
+
+  async function savePrices(){
+    try{
+      await API.put(`/api/machines/${machine.id}/prices`,{prices:prices.map(p=>({product_name:p.product_name,price:parseFloat(p.price)}))});
+      toast('Prix mis à jour !','success'); setShowPrices(false);
+    }catch(e){ toast(e.message,'error'); }
+  }
+
+  async function createPayLink(){
+    try{
+      const r=await API.post('/api/stripe/payment-link',{machine_id:machine.id,product_name:plForm.product_name,amount:parseFloat(plForm.amount)});
+      setGeneratedLink(r.url);
+    }catch(e){ toast(e.message,'error'); }
+  }
+
+  if(loading)return<div style={{display:'flex',alignItems:'center',justifyContent:'center',height:300}}><div className="spinner" style={{width:40,height:40}}/></div>;
+
+  const {totals,topProducts,salesByDay,recentAlerts}=stats||{};
+
+  return(
+    <div className="page">
+      <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:24}}>
+        <button className="btn btn-secondary btn-sm" onClick={onBack}>← Retour</button>
+        <h1 style={{fontSize:22,fontWeight:700,flex:1}}>{machine.name}</h1>
+        <StatusBadge status={machine.status}/>
+      </div>
+
+      <div style={{display:'flex',gap:8,marginBottom:20,flexWrap:'wrap'}}>
+        {[7,30,60].map(p=><button key={p} className={`btn btn-sm ${period===p?'btn-primary':'btn-secondary'}`} onClick={()=>setPeriod(p)}>{p} jours</button>)}
+        <button className="btn btn-secondary btn-sm" onClick={()=>setShowPrices(true)}><Icon n="edit" size={12}/> Prix</button>
+        <button className="btn btn-secondary btn-sm" onClick={()=>setShowPayLink(true)}><Icon n="link" size={12}/> Lien paiement</button>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:16,marginBottom:20}}>
+        <StatCard label="CA période" value={`${parseFloat(totals?.total_revenue||0).toFixed(2)} €`} color="#f97316"/>
+        <StatCard label="Ventes" value={totals?.sales_count||0} color="#3b82f6"/>
+        <StatCard label="Emplacement" value={machine.location||'—'} color="#94a3b8"/>
+        <StatCard label="Code appairage" value={machine.pairing_code} color="#10b981"/>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'2fr 1fr',gap:16,marginBottom:20}}>
+        <div className="card">
+          <div style={{fontWeight:600,marginBottom:16}}>Ventes par jour</div>
+          {salesByDay?.length?<LineChart data={salesByDay}/>:<div className="empty" style={{padding:30}}><Icon n="chart" size={28}/>Pas de données pour cette période</div>}
+        </div>
+        <div className="card">
+          <div style={{fontWeight:600,marginBottom:16}}>Top produits</div>
+          {topProducts?.length?topProducts.slice(0,6).map((p,i)=>(
+            <div key={i} style={{display:'flex',justifyContent:'space-between',padding:'8px 0',borderBottom:'1px solid #1a2a3a',fontSize:13}}>
+              <span>{p.product_name}</span>
+              <span style={{color:'#f97316',fontWeight:600}}>{parseFloat(p.total_revenue||0).toFixed(2)} €</span>
+            </div>
+          )):<div style={{color:'#94a3b8',fontSize:13,textAlign:'center',padding:20}}>Aucune vente</div>}
+        </div>
+      </div>
+
+      <div className="card">
+        <div style={{fontWeight:600,marginBottom:16}}>Alertes</div>
+        {recentAlerts?.length===0?<div style={{color:'#94a3b8',fontSize:13}}>Aucune alerte</div>:
+          recentAlerts?.map(a=>(
+            <div key={a.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'10px 0',borderBottom:'1px solid #1a2a3a',fontSize:13}}>
+              <div>
+                <span className={`badge ${a.type.includes('panne')||a.type.includes('error')?'badge-red':'badge-orange'}`} style={{marginRight:8}}>{a.type}</span>
+                {a.message}
+              </div>
+              <span style={{color:'#94a3b8',fontSize:11}}>{new Date(a.created_at*1000).toLocaleDateString('fr-FR')}</span>
+            </div>
+          ))
+        }
+      </div>
+
+      {showPrices&&<div className="modal-overlay" onClick={()=>setShowPrices(false)}>
+        <div className="modal" onClick={e=>e.stopPropagation()}>
+          <h3 style={{marginBottom:20}}>Configurer les prix</h3>
+          {prices.map((p,i)=>(
+            <div key={i} style={{display:'flex',gap:8,marginBottom:10,alignItems:'center'}}>
+              <input style={{flex:2}} value={p.product_name} onChange={e=>{const ps=[...prices];ps[i].product_name=e.target.value;setPrices(ps);}} placeholder="Nom produit"/>
+              <div style={{display:'flex',alignItems:'center',gap:4,flex:1}}>
+                <input type="number" step="0.01" value={p.price} onChange={e=>{const ps=[...prices];ps[i].price=e.target.value;setPrices(ps);}} placeholder="0.80"/>
+                <span style={{color:'#94a3b8',fontSize:13}}>€</span>
+              </div>
+              <button className="btn btn-danger btn-sm" onClick={()=>setPrices(prices.filter((_,j)=>j!==i))}><Icon n="x" size={12}/></button>
+            </div>
+          ))}
+          <button className="btn btn-secondary btn-sm" style={{marginBottom:20}} onClick={()=>setPrices([...prices,{product_name:'',price:0}])}><Icon n="plus" size={12}/> Ajouter</button>
+          <div style={{display:'flex',gap:8}}>
+            <button className="btn btn-secondary" style={{flex:1}} onClick={()=>setShowPrices(false)}>Annuler</button>
+            <button className="btn btn-primary" style={{flex:1}} onClick={savePrices}>Sauvegarder</button>
+          </div>
+        </div>
+      </div>}
+
+      {showPayLink&&<div className="modal-overlay" onClick={()=>{setShowPayLink(false);setGeneratedLink('');}}>
+        <div className="modal" onClick={e=>e.stopPropagation()}>
+          <h3 style={{marginBottom:20}}>Créer un lien de paiement</h3>
+          <div className="form-group"><label>Produit</label><input value={plForm.product_name} onChange={e=>setPlForm({...plForm,product_name:e.target.value})} placeholder="Café expresso"/></div>
+          <div className="form-group"><label>Montant (€)</label><input type="number" step="0.01" value={plForm.amount} onChange={e=>setPlForm({...plForm,amount:e.target.value})}/></div>
+          {generatedLink?<>
+            <div style={{padding:12,background:'rgba(16,185,129,.1)',border:'1px solid #10b981',borderRadius:8,marginBottom:12}}>
+              <div style={{fontSize:12,color:'#10b981',marginBottom:6,fontWeight:600}}>✅ Lien généré !</div>
+              <div style={{fontSize:12,wordBreak:'break-all',color:'#e2e8f0'}}>{generatedLink}</div>
+            </div>
+            <button className="btn btn-primary" style={{width:'100%',justifyContent:'center'}} onClick={()=>{navigator.clipboard.writeText(generatedLink);toast('Copié !','success');}}>
+              Copier le lien
+            </button>
+          </>:<button className="btn btn-primary" style={{width:'100%',justifyContent:'center'}} onClick={createPayLink}>
+            <Icon n="link" size={14}/> Générer le lien Stripe
+          </button>}
+        </div>
+      </div>}
+    </div>
+  );
+}
+
+// ─── Alerts Page ──────────────────────────────────────────────────────────────
+function AlertsPage({toast}){
+  const [alerts,setAlerts]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [filter,setFilter]=useState('all');
+
+  async function load(){
+    setLoading(true);
+    try{ setAlerts(await API.get('/api/alerts')); }catch(e){ toast(e.message,'error'); }
+    setLoading(false);
+  }
+  useEffect(()=>load(),[]);
+
+  async function resolve(id){
+    try{
+      await API.put('/api/alerts/'+id,{status:'resolved'});
+      setAlerts(prev=>prev.map(a=>a.id===id?{...a,status:'resolved'}:a));
+      toast('Alerte résolue','success');
+    }catch(e){ toast(e.message,'error'); }
+  }
+
+  const filtered=filter==='all'?alerts:alerts.filter(a=>a.status===filter);
+  const typeColor={error:'badge-red',panne:'badge-red',stock_low:'badge-orange',maintenance:'badge-blue',offline:'badge-gray'};
+
+  return(
+    <div className="page">
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:24}}>
+        <h1 style={{fontSize:22,fontWeight:700}}>Alertes</h1>
+        <div style={{display:'flex',gap:8}}>
+          {['all','new','resolved'].map(f=><button key={f} className={`btn btn-sm ${filter===f?'btn-primary':'btn-secondary'}`} onClick={()=>setFilter(f)}>
+            {f==='all'?'Toutes':f==='new'?'Actives':'Résolues'}
+          </button>)}
+        </div>
+      </div>
+      {loading?<div style={{textAlign:'center',padding:60}}><div className="spinner" style={{width:40,height:40,margin:'auto'}}/></div>:
+        filtered.length===0?<div className="empty"><Icon n="bell" size={48}/>Aucune alerte</div>:
+        <div className="card" style={{padding:0,overflow:'hidden'}}>
+          <table className="table">
+            <thead><tr><th>Machine</th><th>Type</th><th>Message</th><th>Date</th><th>Statut</th><th></th></tr></thead>
+            <tbody>
+              {filtered.map(a=>(
+                <tr key={a.id}>
+                  <td style={{fontWeight:500}}>{a.machine_name}</td>
+                  <td><span className={`badge ${typeColor[a.type]||'badge-gray'}`}>{a.type}</span></td>
+                  <td style={{color:'#94a3b8',fontSize:13}}>{a.message}</td>
+                  <td style={{fontSize:12,color:'#94a3b8'}}>{new Date(a.created_at*1000).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
+                  <td><span className={`badge ${a.status==='new'?'badge-orange':'badge-green'}`}>{a.status==='new'?'Active':'Résolue'}</span></td>
+                  <td>{a.status==='new'&&<button className="btn btn-secondary btn-sm" onClick={()=>resolve(a.id)}><Icon n="check" size={12}/></button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  );
+}
+
+// ─── Reports Page ─────────────────────────────────────────────────────────────
+function ReportsPage({toast}){
+  const [stats,setStats]=useState(null);
+  const [loading,setLoading]=useState(true);
+  const [period,setPeriod]=useState(30);
+
+  async function load(){
+    setLoading(true);
+    try{
+      const since=Math.floor(Date.now()/1000)-period*86400;
+      setStats(await API.get(`/api/sales/stats?since=${since}`));
+    }catch(e){ toast(e.message,'error'); }
+    setLoading(false);
+  }
+  useEffect(()=>load(),[period]);
+
+  function exportCSV(){
+    if(!stats?.daily?.length)return;
+    const rows=[['Date','Ventes','Revenu (€)'],...stats.daily.map(d=>[d.day,d.count,parseFloat(d.revenue).toFixed(2)])];
+    const csv=rows.map(r=>r.join(',')).join('\n');
+    const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+    a.download=`vendcore-rapport-${period}j.csv`; a.click();
+  }
+
+  return(
+    <div className="page">
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:24}}>
+        <h1 style={{fontSize:22,fontWeight:700}}>Rapports</h1>
+        <div style={{display:'flex',gap:8}}>
+          {[7,30,90].map(p=><button key={p} className={`btn btn-sm ${period===p?'btn-primary':'btn-secondary'}`} onClick={()=>setPeriod(p)}>{p} jours</button>)}
+          <button className="btn btn-secondary btn-sm" onClick={exportCSV}><Icon n="download" size={14}/> CSV</button>
+        </div>
+      </div>
+      {loading?<div style={{textAlign:'center',padding:60}}><div className="spinner" style={{width:40,height:40,margin:'auto'}}/></div>:
+        <>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:16,marginBottom:20}}>
+            <StatCard label="CA total" value={`${parseFloat(stats?.overview?.total_revenue||0).toFixed(2)} €`} color="#f97316"/>
+            <StatCard label="Transactions" value={stats?.overview?.total_sales||0} color="#3b82f6"/>
+            <StatCard label="Machines actives" value={stats?.overview?.machines_active||0} color="#10b981"/>
+          </div>
+          <div className="card">
+            <div style={{fontWeight:600,marginBottom:16}}>Revenus journaliers</div>
+            {stats?.daily?.length?<LineChart data={stats.daily}/>:<div className="empty" style={{padding:40}}><Icon n="chart" size={32}/>Pas de données sur cette période</div>}
+          </div>
+          {stats?.daily?.length>0&&<div className="card" style={{marginTop:16,padding:0,overflow:'hidden'}}>
+            <table className="table">
+              <thead><tr><th>Date</th><th>Ventes</th><th>Revenu</th></tr></thead>
+              <tbody>
+                {[...stats.daily].reverse().map((d,i)=>(
+                  <tr key={i}>
+                    <td>{new Date(d.day).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})}</td>
+                    <td>{d.count}</td>
+                    <td style={{fontWeight:600,color:'#f97316'}}>{parseFloat(d.revenue).toFixed(2)} €</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>}
+        </>
+      }
+    </div>
+  );
+}
+
+// ─── Settings Page ────────────────────────────────────────────────────────────
+function SettingsPage({user,toast,onLogout}){
+  const [profile,setProfile]=useState({name:user?.name||'',company:user?.company||'',phone:user?.phone||''});
+  const [stripeStatus,setStripeStatus]=useState(null);
+  const [saving,setSaving]=useState(false);
+
+  useEffect(()=>{
+    API.get('/api/stripe/status').then(setStripeStatus).catch(()=>{});
+    API.get('/api/user/profile').then(p=>setProfile({name:p.name,company:p.company||'',phone:p.phone||''})).catch(()=>{});
+  },[]);
+
+  async function saveProfile(){
+    setSaving(true);
+    try{ await API.put('/api/user/profile',profile); toast('Profil mis à jour !','success'); }
+    catch(e){ toast(e.message,'error'); }
+    setSaving(false);
+  }
+
+  async function connectStripe(){
+    try{
+      const {onboarding_url}=await API.post('/api/stripe/connect',{});
+      window.open(onboarding_url,'_blank');
+    }catch(e){ toast(e.message,'error'); }
+  }
+
+  async function seedDemo(){
+    try{
+      const r=await API.post('/api/demo/seed',{});
+      toast(r.message||'Données de démo injectées !','success');
+      setTimeout(()=>window.location.reload(),1500);
+    }catch(e){ toast(e.message,'error'); }
+  }
+
+  return(
+    <div className="page">
+      <h1 style={{fontSize:22,fontWeight:700,marginBottom:24}}>Paramètres</h1>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
+        <div className="card">
+          <div style={{fontWeight:600,marginBottom:16}}><Icon n="user" size={16}/> Profil</div>
+          <div className="form-group"><label>Nom complet</label><input value={profile.name} onChange={e=>setProfile({...profile,name:e.target.value})}/></div>
+          <div className="form-group"><label>Société</label><input value={profile.company} onChange={e=>setProfile({...profile,company:e.target.value})}/></div>
+          <div className="form-group"><label>Téléphone</label><input value={profile.phone} onChange={e=>setProfile({...profile,phone:e.target.value})}/></div>
+          <button className="btn btn-primary" onClick={saveProfile} disabled={saving}>{saving?<span className="spinner"/>:'Sauvegarder'}</button>
+        </div>
+
+        <div className="card">
+          <div style={{fontWeight:600,marginBottom:16}}>💳 Stripe Connect</div>
+          <div style={{fontSize:13,color:'#94a3b8',marginBottom:16}}>Connectez votre compte Stripe pour recevoir les paiements de vos machines directement sur votre compte bancaire.</div>
+          {stripeStatus?.connected?
+            <div style={{padding:'10px 14px',background:'rgba(16,185,129,.1)',border:'1px solid #10b981',borderRadius:8,fontSize:13,color:'#10b981'}}>✅ Stripe connecté — Paiements actifs</div>:
+            <button className="btn btn-primary" onClick={connectStripe}>Connecter Stripe</button>
+          }
+        </div>
+
+        <div className="card">
+          <div style={{fontWeight:600,marginBottom:8}}>🧪 Données de démo</div>
+          <div style={{fontSize:13,color:'#94a3b8',marginBottom:16}}>Injecte 60 jours de ventes fictives sur toutes tes machines pour tester le dashboard.</div>
+          <button className="btn btn-secondary" onClick={seedDemo}>Injecter données démo</button>
+        </div>
+
+        <div className="card">
+          <div style={{fontWeight:600,marginBottom:8}}>📡 Connexion boîtier</div>
+          <div style={{fontSize:13,color:'#94a3b8',marginBottom:12}}>URL à configurer dans votre firmware ESP32 :</div>
+          <div style={{padding:'8px 12px',background:'#0f172a',borderRadius:8,fontSize:12,fontFamily:'monospace',color:'#10b981',wordBreak:'break-all'}}>
+            {window.location.origin}/api/device/data
+          </div>
+          <div style={{marginTop:8,fontSize:12,color:'#94a3b8'}}>Endpoint POST — envoyez le pairing_code de votre machine</div>
+        </div>
+      </div>
+
+      <div className="card" style={{marginTop:16,borderColor:'#7f1d1d'}}>
+        <div style={{fontWeight:600,marginBottom:8,color:'#ef4444'}}>Zone dangereuse</div>
+        <button className="btn btn-danger" onClick={onLogout}><Icon n="logout" size={14}/> Se déconnecter</button>
+      </div>
+    </div>
+  );
+}
+
+// ─── App Shell ────────────────────────────────────────────────────────────────
+function App(){
+  const [user,setUser]=useState(null);
+  const [page,setPage]=useState('overview');
+  const [toasts,setToasts]=useState([]);
+  const [sidebarOpen,setSidebarOpen]=useState(false);
+
+  function toast(msg,type='info'){
+    const id=Date.now();
+    setToasts(prev=>[...prev,{id,msg,type}]);
+  }
+
+  useEffect(()=>{
+    if(API.token){
+      API.get('/api/user/profile').then(u=>setUser(u)).catch(()=>{ API.clearToken(); });
+    }
+  },[]);
+
+  if(!user) return <AuthScreen onLogin={u=>setUser(u)}/>;
+
+  const nav=[
+    {id:'overview',label:'Vue d\'ensemble',icon:'home'},
+    {id:'machines',label:'Mes Machines',icon:'machine'},
+    {id:'alerts',label:'Alertes',icon:'alert'},
+    {id:'reports',label:'Rapports',icon:'chart'},
+    {id:'settings',label:'Paramètres',icon:'settings'},
+  ];
+
+  const pages={
+    overview:<OverviewPage toast={toast}/>,
+    machines:<MachinesPage toast={toast}/>,
+    alerts:<AlertsPage toast={toast}/>,
+    reports:<ReportsPage toast={toast}/>,
+    settings:<SettingsPage user={user} toast={toast} onLogout={()=>{API.clearToken();setUser(null);}}/>,
+  };
+
+  return(
+    <div>
+      {/* Sidebar */}
+      <div className={`sidebar ${sidebarOpen?'open':''}`}>
+        <div style={{padding:'20px 16px',borderBottom:'1px solid var(--border)'}}>
+          <div style={{fontSize:20,fontWeight:800,color:'#f97316'}}>⚡ VendCore</div>
+          <div style={{fontSize:12,color:'#94a3b8',marginTop:2}}>{user.company||user.name}</div>
+        </div>
+        <nav style={{flex:1,padding:'12px 0'}}>
+          {nav.map(n=>(
+            <a key={n.id} className={`nav-item ${page===n.id?'active':''}`} onClick={()=>{setPage(n.id);setSidebarOpen(false);}}>
+              <Icon n={n.icon} size={18}/> {n.label}
+            </a>
+          ))}
+        </nav>
+        <div style={{padding:'16px',borderTop:'1px solid var(--border)',fontSize:12,color:'#94a3b8'}}>
+          <div>{user.email}</div>
+          <div style={{marginTop:2,color:'#f97316'}}>Trial actif</div>
+        </div>
+      </div>
+
+      {/* Main */}
+      <div className="main">
+        <div className="topbar">
+          <button className="btn btn-secondary btn-sm" style={{display:'none'}} id="menu-btn" onClick={()=>setSidebarOpen(!sidebarOpen)}><Icon n="menu" size={16}/></button>
+          <div style={{fontWeight:600}}>{nav.find(n=>n.id===page)?.label}</div>
+          <div style={{display:'flex',alignItems:'center',gap:8}}>
+            <div style={{width:32,height:32,borderRadius:'50%',background:'linear-gradient(135deg,#f97316,#3b82f6)',display:'flex',alignItems:'center',justifyContent:'center',fontWeight:700,fontSize:14}}>
+              {user.name?.[0]?.toUpperCase()}
+            </div>
+          </div>
+        </div>
+        {pages[page]}
+      </div>
+
+      {/* Toasts */}
+      {toasts.map(t=><Toast key={t.id} msg={t.msg} type={t.type} onClose={()=>setToasts(prev=>prev.filter(x=>x.id!==t.id))}/>)}
+
+      <style>{`@media(max-width:768px){#menu-btn{display:flex!important}}`}</style>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
